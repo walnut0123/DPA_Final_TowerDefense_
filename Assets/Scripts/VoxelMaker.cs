@@ -41,6 +41,7 @@ public class VoxelMaker : MonoBehaviour
                 RaycastHit hitInfo = new RaycastHit();
                 if(Physics.Raycast(ray,out hitInfo)) //마우스가 바닥에 위치해있다면,
                 {
+                    print("ray working!!");
                     if(voxelPool.Count > 0)
                     {
                         GameObject voxel = voxelPool[0];
