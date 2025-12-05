@@ -5,16 +5,18 @@ TagManager:
   serializedVersion: 2
   tags:
   - Static object
+  - towerPlatform
+  - FxTemporaire
   layers:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - Player
   - Water
   - UI
   - Platform
-  - 
-  - 
+  - Tower
+  - Monster
   - 
   - 
   - 

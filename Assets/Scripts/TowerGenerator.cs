@@ -4,24 +4,23 @@ using UnityEngine;
 
 public class TowerGenerator : MonoBehaviour
 {
-
-    //변수선언
     public GameObject defenseMonsterPrefab;
     public Transform crosshair;
-    public int towerPoolSize = 20 ;
+    public int towerPoolSize = 30;
     public static List<GameObject> towerPool = new List<GameObject>();
 
-    //타워 생성 주기
     public float createTime = 0.1f;
     float currentTime = 0;
-    
-    //타워 레이어
+
+    // Platform Layer
     public LayerMask platformLayer;
 
-    // Start is called before the first frame update
+    // 현재 Hover 중인 PlatformSlot
+    PlatformSlot currentHoverSlot = null;
+
     void Start()
     {
-        for ( int i=0; i < towerPoolSize; i++)
+        for (int i = 0; i < towerPoolSize; i++)
         {
             GameObject tower = Instantiate(defenseMonsterPrefab);
             tower.SetActive(false);
@@ -29,41 +28,87 @@ public class TowerGenerator : MonoBehaviour
         }
     }
 
-    // Update is called once per frame
     void Update()
     {
         ARAVRInput.DrawCrosshair(crosshair);
-        if (ARAVRInput.Get(ARAVRInput.Button.One)) //@버튼 바꾸기
+
+        // 항상 Hover 감지
+        HandleHoverRaycast();
+
+        // 버튼 One → 설치 시도
+        if (ARAVRInput.GetDown(ARAVRInput.Button.One))
         {
-            currentTime += Time.deltaTime;
-            if(currentTime > createTime) //@일정 시간마다 실행, 이후로 값을 조정
-            {
-                //Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-                Ray ray = new Ray(ARAVRInput.RHandPosition,ARAVRInput.RHandDirection);
-                RaycastHit hitInfo = new RaycastHit();
-                if(Physics.Raycast(ray,out hitInfo,platformLayer)) //@마우스가 바닥에 위치해있다면 >> 마우스가 바닥에 위치해있으며, 특정 레이어인 점이 확인되었다면 실행
-                {
-                    print("Ray hit Platform!");
-                    Transform platformLocation = hitInfo.collider.transform.Find("platform_location"); //타워가 배치될 위치 설정
-                    if(towerPool.Count > 0)
-                    {
-                        GameObject tower = towerPool[0];
-                        tower.SetActive(true);
-                        tower.GetComponent<Renderer>().material.color = new Color(Random.value,Random.value,Random.value);
-                        tower.transform.position = platformLocation.position; //위치를 해당 오브젝트 속 발판 위치로 수정
-                        towerPool.RemoveAt(0);
-                        currentTime = 0;
-
-                    }
-                    else
-                    {
-                        GameObject tower = Instantiate(defenseMonsterPrefab);
-                        tower.transform.position = hitInfo.point;
-                    }
-
-                }
-            }
-            
+            TryPlaceTower();
         }
+    }
+
+    // ============================
+    //  플랫폼 Hover 처리 (변경됨)
+    // ============================
+    void HandleHoverRaycast()
+    {
+        Ray ray = new Ray(ARAVRInput.RHandPosition, ARAVRInput.RHandDirection);
+        RaycastHit hitInfo;
+
+        if (Physics.Raycast(ray, out hitInfo, 200f, platformLayer))
+        {
+            PlatformSlot slot = hitInfo.collider.GetComponent<PlatformSlot>();
+
+            if (slot != null)
+            {
+                slot.OnHover();   // ✔ Hover 이벤트만 전달
+            }
+        }
+    }
+
+
+    // ============================
+    //  타워 설치
+    // ============================
+    void TryPlaceTower()
+    {
+        Ray ray = new Ray(ARAVRInput.RHandPosition, ARAVRInput.RHandDirection);
+        RaycastHit hitInfo;
+
+        if (!Physics.Raycast(ray, out hitInfo, 200f, platformLayer))
+            return;
+
+        PlatformSlot slot = hitInfo.collider.GetComponent<PlatformSlot>();
+
+        if (slot == null)
+        {
+            Debug.LogWarning("PlatformSlot 스크립트가 플랫폼에 없습니다.");
+            return;
+        }
+
+        if (slot.isOccupied)
+        {
+            Debug.Log("❌ 이미 설치된 플랫폼입니다! 추가 설치 불가.");
+            return;
+        }
+
+        Transform location = slot.transform.Find("platform_location");
+        if (location == null)
+        {
+            Debug.LogWarning("platform_location 이 존재하지 않습니다.");
+            return;
+        }
+
+        GameObject tower;
+        if (towerPool.Count > 0)
+        {
+            tower = towerPool[0];
+            tower.SetActive(true);
+            towerPool.RemoveAt(0);
+        }
+        else
+        {
+            tower = Instantiate(defenseMonsterPrefab);
+        }
+
+        tower.transform.position = location.position;
+        slot.isOccupied = true;
+
+        Debug.Log("타워 설치 완료!");
     }
 }
